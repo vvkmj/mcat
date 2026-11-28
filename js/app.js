@@ -48,7 +48,11 @@
     sprintActiveId: 'sprint-60',
     sprintRunning: false,
     sprintInterval: null,
-    mistakeFilter: 'ALL'
+    mistakeFilter: 'ALL',
+    remoteSnapshot: null,
+    syncStatus: 'Connecting...',
+    syncConnected: false,
+    copySuccess: false
   };
 
   const viewRoot = document.getElementById('view-root');
@@ -74,6 +78,108 @@
     const m = Math.floor(s / 60);
     const r = s % 60;
     return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
+
+  function formatAgo(ts) {
+    if (!ts) return '';
+    const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (diffSec < 10) return 'just now';
+    if (diffSec < 60) return `${diffSec}s ago`;
+    const mins = Math.floor(diffSec / 60);
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    return `${hrs}h ago`;
+  }
+
+  function computeRevisionSnapshot(st) {
+    const allQs = getAllQuestions();
+    const qaTopicsTotal = (window.QA_TOPICS || []).length;
+    const qaQsTotal = allQs.filter(q => q.section === 'QA').length;
+    const dilrQsTotal = allQs.filter(q => q.section === 'DILR').length;
+    const varcQsTotal = allQs.filter(q => q.section === 'VARC').length;
+    const fcTotal = (window.FLASHCARDS || []).length;
+
+    const uniqueQaQs = new Set(st.attempts.filter(a => a.section === 'QA').map(a => a.questionId)).size;
+    const uniqueDilrQs = new Set(st.attempts.filter(a => a.section === 'DILR').map(a => a.questionId)).size;
+    const uniqueVarcQs = new Set(st.attempts.filter(a => a.section === 'VARC').map(a => a.questionId)).size;
+    const uniqueTopics = Object.keys(st.reviewedTopics || {}).length;
+    const uniqueFcs = Object.values(st.flashcards || {}).filter(f => (f.seenCount || 0) > 0).length;
+
+    const totalRevised = uniqueTopics + uniqueQaQs + uniqueDilrQs + uniqueVarcQs + uniqueFcs;
+    const totalTarget = qaTopicsTotal + qaQsTotal + dilrQsTotal + varcQsTotal + fcTotal;
+    const pct = totalTarget > 0 ? Math.min(100, Math.round((totalRevised / totalTarget) * 100)) : 0;
+
+    return {
+      totalRevised,
+      totalTarget,
+      pct,
+      breakdown: {
+        qaTopics: uniqueTopics,
+        qaTopicsTotal,
+        qaQs: uniqueQaQs,
+        qaQsTotal,
+        dilrQs: uniqueDilrQs,
+        dilrQsTotal,
+        varcQs: uniqueVarcQs,
+        varcQsTotal,
+        flashcards: uniqueFcs,
+        fcTotal
+      },
+      mistakesCount: (st.mistakes || []).length,
+      recentFeed: (st.recentFeed || []).slice(0, 4),
+      updatedAt: Date.now()
+    };
+  }
+
+  function getActiveMeterSnapshot() {
+    const local = computeRevisionSnapshot(state);
+    const remote = ui.remoteSnapshot;
+    const isWatch = window.LiveSync && window.LiveSync.getWatchMode();
+    if (isWatch && remote) {
+      return { ...remote, source: 'remote' };
+    }
+    if (!isWatch && remote && local.totalRevised === 0 && remote.totalRevised > 0 && !remote.reset) {
+      return { ...remote, source: 'remote-preview' };
+    }
+    return { ...local, source: 'local' };
+  }
+
+  function showLoveNoteModal(triggerReason = 'sprint') {
+    const subtitle = triggerReason === 'full'
+      ? 'You completed every single revision item.'
+      : 'You finished your entire revision sprint.';
+    openModal(`
+      <div class="love-modal-box">
+        <div class="love-heart" aria-hidden="true">♥</div>
+        <div class="eyebrow">${esc(subtitle)}</div>
+        <h2 id="modal-title" style="font-size:24px; margin:6px 0 10px;">I love you most.</h2>
+        <p style="margin:0 0 14px; line-height:1.65;">
+          Preeti, you've put in the quiet work, trusted the process, and completed your revision.
+          Sleep calmly tonight and walk into tomorrow's exam knowing how deeply loved and supported you are.
+        </p>
+        <div class="mentor-note sage small" style="text-align:left; margin-bottom:16px;">
+          You have prepared for this. Walk in with a clear mind — and remember, I love you most.
+        </div>
+        <button class="btn btn-primary" data-close-modal="1">Walk in with confidence ♥</button>
+      </div>
+    `);
+  }
+
+  function recordActivityAndSync(label, kind) {
+    if (window.LiveSync && window.LiveSync.getWatchMode()) return;
+    if (label) {
+      state.recentFeed = [{ label, kind: kind || 'activity', at: Date.now() }, ...(state.recentFeed || [])].slice(0, 5);
+    }
+    window.SprintStorage.saveState(state);
+    const snap = computeRevisionSnapshot(state);
+    if (window.LiveSync) {
+      window.LiveSync.publish(snap);
+    }
+    if (snap.pct >= 100 && !state.loveNoteShownFull) {
+      state.loveNoteShownFull = true;
+      window.SprintStorage.saveState(state);
+      setTimeout(() => showLoveNoteModal('full'), 120);
+    }
   }
 
   function syncCalmMode() {
@@ -319,6 +425,7 @@
       return;
     }
     if (action === 'known') {
+      const fc = (window.FLASHCARDS || []).find(c => c.id === cardId);
       rateFlashcard(state, cardId, 'known');
       ui.flashStatsSession.reviewed += 1;
       ui.flashStatsSession.known += 1;
@@ -327,10 +434,12 @@
       ui.flashQueue.push(cardId);
       if (ui.flashIndex >= ui.flashQueue.length) ui.flashIndex = 0;
       ui.flashRevealed = false;
+      recordActivityAndSync(`Flashcard: ${fc ? fc.topicName : 'Card'} — Known`, 'flashcard');
       render();
       return;
     }
     if (action === 'again') {
+      const fc = (window.FLASHCARDS || []).find(c => c.id === cardId);
       rateFlashcard(state, cardId, 'again');
       ui.flashStatsSession.reviewed += 1;
       ui.flashStatsSession.again += 1;
@@ -340,6 +449,7 @@
       ui.flashQueue.splice(insertAt, 0, cardId);
       if (ui.flashIndex >= ui.flashQueue.length) ui.flashIndex = 0;
       ui.flashRevealed = false;
+      recordActivityAndSync(`Flashcard: ${fc ? fc.topicName : 'Card'} — Review again`, 'flashcard');
       render();
       return;
     }
@@ -353,8 +463,18 @@
   // ---------------- VIEW RENDERERS ----------------
 
   function renderMentorRail() {
+    const snap = getActiveMeterSnapshot();
+    const isWatch = window.LiveSync && window.LiveSync.getWatchMode();
     if (state.calmMode) {
       mentorRail.innerHTML = `
+        <div class="rail-card">
+          <div class="rail-title">Revision Meter</div>
+          <div class="small"><strong>${snap.totalRevised}</strong> items revised</div>
+          <div class="small muted mt-1" style="display:flex; align-items:center; gap:6px;">
+            <span class="sync-dot ${ui.syncConnected ? 'live' : ''}"></span>
+            <span>${esc(ui.syncStatus)}</span>
+          </div>
+        </div>
         <div class="rail-card">
           <div class="rail-title">Calm Mode Active</div>
           <p class="small muted" style="margin:0;">Timers and numerical scores are tucked away. Take one concept at a time and trust what you know.</p>
@@ -373,6 +493,21 @@
     const priorities = getRevisionPriorities(state, 3);
 
     mentorRail.innerHTML = `
+      <div class="rail-card">
+        <div class="rail-title">${isWatch ? 'Preeti Live Meter' : 'Revision Meter'}</div>
+        <div class="row-between">
+          <span class="small muted">Progress</span>
+          <strong>${snap.totalRevised} / ${snap.totalTarget} (${snap.pct}%)</strong>
+        </div>
+        <div class="meter-track" style="height:6px; margin:7px 0;">
+          <div class="meter-fill" style="width:${snap.pct}%"></div>
+        </div>
+        <div class="small muted" style="display:flex; align-items:center; gap:6px;">
+          <span class="sync-dot ${ui.syncConnected ? 'live' : ''}"></span>
+          <span>${esc(ui.syncStatus)}</span>
+        </div>
+      </div>
+
       <div class="rail-card">
         <div class="rail-title">Session Pulse</div>
         <div class="row-between">
@@ -453,11 +588,66 @@
       }
     ];
 
+    const snap = getActiveMeterSnapshot();
+    const isWatch = window.LiveSync && window.LiveSync.getWatchMode();
+    const b = snap.breakdown || {};
+
     return `
       <div class="page-header">
         <div class="eyebrow">29 November 2026 · Final Sprint</div>
         <h1>Tomorrow is your day, Preeti.</h1>
         <p class="subtitle">You've done the hard work. Let's make sure you remember what matters.</p>
+      </div>
+
+      <div class="meter-card" id="live-revision-meter">
+        <div class="row-between">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong style="font-size:15px;">${isWatch ? "Preeti's Live Revision Meter" : 'Revision Meter'}</strong>
+              <span class="chip ${ui.syncConnected ? 'sage' : ''}" style="font-size:11.5px;">
+                <span class="sync-dot ${ui.syncConnected ? 'live' : ''}"></span>
+                ${esc(ui.syncStatus)}
+              </span>
+              ${isWatch ? '<span class="chip lavender">Mentor watch (read-only)</span>' : ''}
+            </div>
+            <div class="small muted mt-1">
+              <span class="calm-hide"><strong>${snap.totalRevised}</strong> of ${snap.totalTarget} revised (${snap.pct}%)</span>
+              ${state.calmMode ? `<span><strong>${snap.totalRevised}</strong> checkpoints revised so far</span>` : ''}
+              ${snap.source === 'remote-preview' ? ' · Synced from Preeti\'s device' : ''}
+            </div>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-sm" data-action="toggle-watch-mode">
+              ${isWatch ? 'Switch to Study mode' : 'Watch live (read-only)'}
+            </button>
+            <button class="btn btn-sm btn-soft" data-action="copy-watch-link">
+              ${ui.copySuccess ? 'Watch link copied ✓' : 'Copy watch link'}
+            </button>
+          </div>
+        </div>
+
+        <div class="meter-track" role="progressbar" aria-valuenow="${snap.pct}" aria-valuemin="0" aria-valuemax="100">
+          <div class="meter-fill" style="width:${snap.pct}%"></div>
+        </div>
+
+        <div class="meta-row calm-hide">
+          <span class="chip">QA Recall ${b.qaTopics || 0}/${b.qaTopicsTotal || 24}</span>
+          <span class="chip">QA Qs ${b.qaQs || 0}/${b.qaQsTotal || 48}</span>
+          <span class="chip">DILR ${b.dilrQs || 0}/${b.dilrQsTotal || 17}</span>
+          <span class="chip">VARC ${b.varcQs || 0}/${b.varcQsTotal || 17}</span>
+          <span class="chip">Cards ${b.flashcards || 0}/${b.fcTotal || 54}</span>
+        </div>
+
+        ${(snap.recentFeed && snap.recentFeed.length > 0) ? `
+          <div class="feed-list">
+            ${snap.recentFeed.slice(0, 3).map(item => `
+              <div class="feed-item">
+                <span>${esc(item.label)}</span>
+                <span>${esc(formatAgo(item.at))}</span>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
       </div>
 
       ${active ? `
@@ -599,11 +789,17 @@
     const topic = (window.QA_TOPICS || []).find(t => t.id === ui.qaTopicId) || window.QA_TOPICS[0];
     const qr = topic.quickRecall;
     const mastery = getTopicMasteryPct(state, topic.id);
+    const isReviewed = Boolean(state.reviewedTopics && state.reviewedTopics[topic.id]);
 
     return `
       <div class="top-bar">
         <button class="btn btn-sm" data-nav="qa">← Back to QA topics</button>
-        <span class="chip lavender calm-hide">${mastery !== null ? `Topic mastery: ${mastery}%` : 'Not tested yet'}</span>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <button class="btn btn-sm ${isReviewed ? 'btn-soft' : 'btn-primary'}" data-mark-topic="${topic.id}">
+            ${isReviewed ? 'Concept reviewed ✓' : 'Mark concept reviewed'}
+          </button>
+          <span class="chip lavender calm-hide">${mastery !== null ? `Topic mastery: ${mastery}%` : 'Not tested yet'}</span>
+        </div>
       </div>
 
       <div class="page-header">
@@ -627,7 +823,7 @@
           </div>
         </div>
 
-        <div class="card" style="border-color: var(--amber-border); background: #FFFCF7;">
+        <div class="card" style="border-color: var(--amber-border); background: var(--surface-amber);">
           <h3>Common Traps to Watch (${qr.traps.length})</h3>
           <ul class="recall-list">
             ${qr.traps.map(tr => `<li>${esc(tr)}</li>`).join('')}
@@ -1594,6 +1790,12 @@
       resolveMistakeIfCorrect(state, q.id);
     }
 
+    if (q.section === 'QA') {
+      state.reviewedTopics = state.reviewedTopics || {};
+      state.reviewedTopics[q.topicId] = Date.now();
+    }
+    recordActivityAndSync(`${q.section}: ${getTopicLabel(q.topicId)} — ${isCorrect ? 'Correct' : 'Reviewed'}`, 'question');
+
     const attRecord = {
       userAnswer: pending.value,
       isCorrect,
@@ -1661,8 +1863,47 @@
       ui.varcAttempted = {};
       ui.practiceSession = null;
       ui.flashQueue = [];
+      ui.remoteSnapshot = null;
       closeModal();
+      if (window.LiveSync) {
+        const zeroSnap = computeRevisionSnapshot(state);
+        zeroSnap.reset = true;
+        window.LiveSync.publish(zeroSnap);
+      }
       navigate('home');
+      return;
+    }
+
+    if (target.dataset.markTopic) {
+      const tid = target.dataset.markTopic;
+      state.reviewedTopics = state.reviewedTopics || {};
+      if (state.reviewedTopics[tid]) {
+        delete state.reviewedTopics[tid];
+        recordActivityAndSync(`Unmarked Quick Recall: ${getTopicLabel(tid)}`, 'recall');
+      } else {
+        state.reviewedTopics[tid] = Date.now();
+        recordActivityAndSync(`Quick Recall reviewed: ${getTopicLabel(tid)}`, 'recall');
+      }
+      render();
+      return;
+    }
+
+    if (target.dataset.action === 'toggle-watch-mode') {
+      state.watchMode = !state.watchMode;
+      window.SprintStorage.saveState(state);
+      if (window.LiveSync) window.LiveSync.setWatchMode(state.watchMode);
+      render();
+      return;
+    }
+
+    if (target.dataset.action === 'copy-watch-link') {
+      const url = `${window.location.origin}${window.location.pathname}?watch=1&room=${encodeURIComponent(state.syncRoom || window.LiveSync.DEFAULT_ROOM)}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).catch(() => {});
+      }
+      ui.copySuccess = true;
+      render();
+      setTimeout(() => { ui.copySuccess = false; render(); }, 2500);
       return;
     }
 
@@ -1988,14 +2229,20 @@
     if (target.dataset.sprintDone) {
       const [pid, bid] = target.dataset.sprintDone.split(':');
       const prog = state.sprintProgress[pid] || { completedBlocks: [], elapsedSec: 0 };
+      const expectedCounts = { 'sprint-30': 3, 'sprint-60': 4, 'sprint-90': 4 };
       if (prog.completedBlocks.includes(bid)) {
         prog.completedBlocks = prog.completedBlocks.filter(x => x !== bid);
       } else {
         prog.completedBlocks.push(bid);
       }
       state.sprintProgress[pid] = prog;
-      window.SprintStorage.saveState(state);
+      recordActivityAndSync(`Sprint block ${prog.completedBlocks.includes(bid) ? 'completed' : 'reopened'}`, 'sprint');
       render();
+      if (prog.completedBlocks.length >= (expectedCounts[pid] || 4) && !state.loveNoteShownSprint) {
+        state.loveNoteShownSprint = true;
+        window.SprintStorage.saveState(state);
+        showLoveNoteModal('sprint');
+      }
       return;
     }
 
@@ -2086,6 +2333,47 @@
     if (e.target === modalBackdrop) closeModal();
   });
 
-  // Boot
-  render();
+  // Boot + Real-Time Sync
+  (function initSyncAndBoot() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('watch')) {
+      state.watchMode = params.get('watch') === '1' || params.get('watch') === 'true';
+    }
+    if (params.get('room')) {
+      state.syncRoom = params.get('room');
+    }
+    window.SprintStorage.saveState(state);
+
+    if (window.LiveSync) {
+      window.LiveSync.init({
+        roomCode: state.syncRoom,
+        isWatch: state.watchMode,
+        onRemoteUpdate: (snap) => {
+          ui.remoteSnapshot = snap;
+          renderMentorRail();
+          if (ui.view === 'home' && modalBackdrop.hidden) {
+            render();
+          }
+          if (snap.pct >= 100 && state.watchMode && !state.loveNoteShownFull) {
+            state.loveNoteShownFull = true;
+          }
+        },
+        onStatusChange: (text, isConn) => {
+          ui.syncStatus = text;
+          ui.syncConnected = isConn;
+          if (isConn && !state.watchMode) {
+            const localSnap = computeRevisionSnapshot(state);
+            if (localSnap.totalRevised > 0) {
+              window.LiveSync.publish(localSnap);
+            }
+          }
+          renderMentorRail();
+          if (ui.view === 'home' && modalBackdrop.hidden) {
+            render();
+          }
+        }
+      });
+    }
+    render();
+  })();
 })();

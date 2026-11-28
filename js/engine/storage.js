@@ -3,13 +3,19 @@ window.SprintStorage = (function () {
 
   function defaultState() {
     return {
-      version: 1,
+      version: 2,
       calmMode: false,
+      watchMode: false,
+      syncRoom: 'vvkmj-preeti-cat-2026-sprint',
       attempts: [],
       mistakes: [],
       topicStats: {},
+      reviewedTopics: {}, // { [topicId]: timestamp }
       flashcards: {},
       quizResults: [],
+      recentFeed: [], // [{ label, kind, at }]
+      loveNoteShownFull: false,
+      loveNoteShownSprint: false,
       activeSession: null,
       sprintProgress: {
         'sprint-30': { completedBlocks: [], elapsedSec: 0 },
@@ -33,6 +39,8 @@ window.SprintStorage = (function () {
       return {
         ...base,
         ...parsed,
+        reviewedTopics: { ...(parsed.reviewedTopics || {}) },
+        recentFeed: Array.isArray(parsed.recentFeed) ? parsed.recentFeed : [],
         sprintProgress: { ...base.sprintProgress, ...(parsed.sprintProgress || {}) },
         adaptiveState: { ...base.adaptiveState, ...(parsed.adaptiveState || {}) }
       };
@@ -50,7 +58,10 @@ window.SprintStorage = (function () {
   }
 
   function resetAll() {
+    const prev = loadState();
     const fresh = defaultState();
+    fresh.syncRoom = prev.syncRoom || fresh.syncRoom;
+    fresh.watchMode = prev.watchMode || false;
     saveState(fresh);
     return fresh;
   }
