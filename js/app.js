@@ -131,7 +131,7 @@
         : (ui.practiceSession && ui.practiceSession.mode === 'adaptive' ? 'mixed-practice' : '')
     };
     const activeNav = mapView[ui.view] || '';
-    document.querySelectorAll('.nav-item').forEach(btn => {
+    document.querySelectorAll('.nav-item, .dock-item').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.nav === activeNav);
     });
   }
@@ -424,7 +424,7 @@
       {
         key: 'QA',
         title: 'Quantitative Aptitude',
-        desc: 'Arithmetic, Algebra, Number System, Geometry & Modern Math.',
+        desc: '24 topics · Recall & practice',
         mastery: qaMastery,
         weak: qaWeak,
         startNav: 'qa',
@@ -434,7 +434,7 @@
       {
         key: 'DILR',
         title: 'Data Interpretation & Logical Reasoning',
-        desc: 'Set selection, structured tables, scheduling, tournaments & circles.',
+        desc: '4 sets · Structured reasoning',
         mastery: dilrMastery,
         weak: dilrWeak,
         startNav: 'dilr',
@@ -444,7 +444,7 @@
       {
         key: 'VARC',
         title: 'Verbal Ability & Reading Comprehension',
-        desc: 'Central arguments, inference traps, para jumbles & summaries.',
+        desc: '2 RCs · 8 VA logic sets',
         mastery: varcMastery,
         weak: varcWeak,
         startNav: 'varc',
@@ -460,12 +460,8 @@
         <p class="subtitle">You've done the hard work. Let's make sure you remember what matters.</p>
       </div>
 
-      <div class="mentor-note mb-2">
-        <strong>Mentor check-in:</strong> Keep today light and sharp. Focus on accuracy, clean setups, and trusting your preparation—no new heavy theory.
-      </div>
-
       ${active ? `
-        <div class="card mb-2" style="border-color: var(--accent-border); background: #FDFDFF;">
+        <div class="card mb-2" style="border-color: var(--accent-border); background: var(--surface-raised);">
           <div class="row-between">
             <div>
               <div class="eyebrow" style="margin-bottom:2px;">Continue where you left off</div>
@@ -473,7 +469,7 @@
               <div class="small muted mt-1">Question ${(active.index || 0) + 1} of ${active.queueIds.length}</div>
             </div>
             <div style="display:flex; gap:8px;">
-              <button class="btn btn-primary" data-action="resume-session">Resume session</button>
+              <button class="btn btn-primary" data-action="resume-session">Resume</button>
               <button class="btn btn-sm" data-action="discard-session">Clear</button>
             </div>
           </div>
@@ -513,12 +509,11 @@
       <div class="grid-2 mt-3">
         <div class="card">
           <h3>Your revision priorities</h3>
-          <p class="small muted" style="margin:0 0 12px;">Three concepts that deserve your attention right now.</p>
-          <div class="stack-sm">
+          <div class="stack-sm mt-1">
             ${priorities.map(p => `
               <div class="priority-row">
                 <div>
-                  <div style="font-weight:600; font-size:14px;">${esc(p.name)}</div>
+                  <div style="font-weight:580; font-size:14px;">${esc(p.name)}</div>
                   <div class="muted" style="font-size:12.5px;">${esc(p.note)}</div>
                 </div>
                 <button class="btn btn-sm btn-soft" data-revise-topic="${p.id}" data-revise-sec="${p.section}">Revise</button>
@@ -530,15 +525,15 @@
         <div class="stack-md">
           <div class="card">
             <h3>Quick confidence check</h3>
-            <p class="small muted" style="margin:0 0 14px;">Five mixed questions across QA, DILR, and VARC to calibrate your readiness calmly.</p>
+            <p class="small muted" style="margin:0 0 12px;">5 mixed questions across QA, DILR, and VARC.</p>
             <button class="btn btn-primary" data-action="start-quick-confidence">Start 5-question check</button>
           </div>
 
           <div class="card">
             <div class="row-between">
               <div>
-                <h3 style="margin-bottom:4px;">Calm mode</h3>
-                <p class="small muted" style="margin:0;">Hide timers, percentages, and scores for distraction-free revision.</p>
+                <h3 style="margin-bottom:2px;">Calm mode</h3>
+                <p class="small muted" style="margin:0;">Hide timers, scores &amp; percentages.</p>
               </div>
               <label class="switch" aria-label="Toggle Calm Mode on Home">
                 <input type="checkbox" id="home-calm-toggle" ${state.calmMode ? 'checked' : ''} />
@@ -667,9 +662,7 @@
         <button class="btn btn-soft" data-open-deck="DILR">DILR Strategy Flashcards</button>
       </div>
 
-      <div class="mentor-note mb-2">
-        Read the whole set first and tap <strong>"How should I approach this set?"</strong> only if you want a structured nudge before solving.
-      </div>
+      <p class="small muted mb-2">Read the set first, then open <strong>"How should I approach this set?"</strong> if you want a structured nudge.</p>
 
       <div class="grid-2">
         ${sets.map(s => {
@@ -1084,6 +1077,8 @@
     const dilrSet = q.setId ? (window.DILR_SETS || []).find(s => s.id === q.setId) : null;
     const rcPassage = q.passageId ? (window.VARC_PASSAGES || []).find(p => p.id === q.passageId) : null;
 
+    const desktopOpen = window.innerWidth > 960 ? 'open' : '';
+
     return `
       <div class="top-bar">
         <button class="btn btn-sm" data-nav="home">← Save &amp; Exit</button>
@@ -1095,7 +1090,7 @@
       </div>
 
       ${dilrSet ? `
-        <details class="disclosure mb-2" open>
+        <details class="disclosure mb-2" ${desktopOpen}>
           <summary>Context: ${esc(dilrSet.title)} (Data &amp; Clues)</summary>
           <div class="disclosure-body">
             <p style="margin-top:0;">${esc(dilrSet.prompt)}</p>
@@ -1115,7 +1110,7 @@
       ` : ''}
 
       ${rcPassage ? `
-        <details class="disclosure mb-2" open>
+        <details class="disclosure mb-2" ${desktopOpen}>
           <summary>Passage: ${esc(rcPassage.title)}</summary>
           <div class="disclosure-body">
             <div class="passage-box" style="border:none; padding:6px 0;">
@@ -1269,7 +1264,7 @@
 
       ${card ? `
         <div class="flashcard-stage">
-          <div class="flashcard-box">
+          <div class="flashcard-box ${!ui.flashRevealed ? 'tappable' : ''}" ${!ui.flashRevealed ? 'data-flash="reveal" role="button" tabindex="0"' : ''}>
             <div>
               <div class="row-between">
                 <span class="chip lavender">${esc(card.section)} · ${esc(card.topicName)}</span>
@@ -1286,7 +1281,7 @@
               </div>
             ` : `
               <div style="padding-top:14px;">
-                <button class="btn btn-primary btn-block" data-flash="reveal">Reveal answer</button>
+                <button class="btn btn-primary btn-block" data-flash="reveal">Tap card or reveal answer</button>
               </div>
             `}
           </div>
@@ -1301,7 +1296,7 @@
             <button class="btn" data-flash="next">Next card →</button>
           </div>
           <p class="small muted mt-2" style="text-align:center;">
-            Cards marked "Review again" return after 2–3 cards. Keyboard: Space (Reveal) · 1 (I know this) · 2 (Review again).
+            "Review again" returns in 2–3 cards. Keys: Space · 1 · 2.
           </p>
         </div>
       ` : '<div class="card">No flashcards found in this filter.</div>'}
@@ -1637,7 +1632,7 @@
 
   // Global Delegated Click Listener
   document.addEventListener('click', (e) => {
-    const target = e.target.closest('button, [data-nav]');
+    const target = e.target.closest('button, [data-nav], [data-flash]');
     if (!target) return;
 
     if (target.dataset.closeModal) {

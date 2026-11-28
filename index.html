@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#FAF9F6" />
+  <meta name="theme-color" content="#EFECE5" />
   <meta name="description" content="Personalised, adaptive CAT last-minute revision platform for Preeti — QA, DILR, VARC, flashcards, and mistake tracking." />
   <meta property="og:title" content="Preeti's CAT Final Sprint" />
   <meta property="og:description" content="You've done the hard work. Let's make sure you remember what matters." />
   <meta property="og:type" content="website" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23F2F2FC'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='700' font-size='32' fill='%235B5BD6'%3EP%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23EAEBF3'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='600' font-size='32' fill='%235E648B'%3EP%3C/text%3E%3C/svg%3E" />
   <title>Preeti's CAT Final Sprint — Personal Revision Companion</title>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
@@ -135,6 +135,30 @@
     <aside class="mentor-rail" id="mentor-rail" aria-label="Session context">
       <!-- Rendered dynamically by js/app.js -->
     </aside>
+
+    <!-- Mobile Bottom Thumb Dock (On-the-go navigation) -->
+    <nav class="mobile-dock" id="mobile-dock" aria-label="Quick mobile navigation">
+      <button class="dock-item active" data-nav="home">
+        <span class="dock-icon">⌂</span>
+        <span>Home</span>
+      </button>
+      <button class="dock-item" data-nav="mixed-practice">
+        <span class="dock-icon">◈</span>
+        <span>Practice</span>
+      </button>
+      <button class="dock-item" data-nav="flashcards">
+        <span class="dock-icon">❐</span>
+        <span>Cards</span>
+      </button>
+      <button class="dock-item" data-nav="mistakes">
+        <span class="dock-icon">✎</span>
+        <span>Mistakes</span>
+      </button>
+      <button class="dock-item" data-nav="sprint-plan">
+        <span class="dock-icon">◷</span>
+        <span>Plan</span>
+      </button>
+    </nav>
   </div>
 
   <!-- Confirmation / Micro-Quiz / Modal Root -->
