@@ -52,7 +52,32 @@
     remoteSnapshot: null,
     syncStatus: 'Connecting...',
     syncConnected: false,
-    copySuccess: false
+    copySuccess: false,
+    pendingMicroQuizAfterReaction: false
+  };
+
+  const REACTION_STICKERS = {
+    correct: {
+      src: 'assets/stickers/correct.png',
+      alt: 'Correct reaction sticker',
+      badge: 'Yes! Spot on',
+      badgeClass: 'sage',
+      defaultNote: 'Nice. You got this one right.'
+    },
+    unsure: {
+      src: 'assets/stickers/unsure.png',
+      alt: 'Unsure reaction sticker',
+      badge: 'A bit unsure',
+      badgeClass: 'amber',
+      defaultNote: 'We will bring this back soon so it feels solid.'
+    },
+    wrong: {
+      src: 'assets/stickers/wrong.png',
+      alt: 'Wrong answer reaction sticker',
+      badge: 'Oops, wrong!',
+      badgeClass: 'rose',
+      defaultNote: 'No stress — check why and fix it right here.'
+    }
   };
 
   const viewRoot = document.getElementById('view-root');
@@ -208,14 +233,34 @@
     document.getElementById('mobile-menu-btn').setAttribute('aria-expanded', 'false');
   }
 
-  function openModal(html) {
+  function openModal(html, compactSticker = false) {
+    modalCard.classList.toggle('compact-sticker-modal', Boolean(compactSticker));
     modalCard.innerHTML = html;
     modalBackdrop.hidden = false;
   }
 
+  function showReactionPopup(kind, customNote = '') {
+    const cfg = REACTION_STICKERS[kind] || REACTION_STICKERS.wrong;
+    openModal(`
+      <div class="reaction-popup" data-reaction-kind="${esc(kind)}">
+        <span class="chip ${esc(cfg.badgeClass)}" id="modal-title">${esc(cfg.badge)}</span>
+        <div class="sticker-frame">
+          <img class="sticker-img" src="${esc(cfg.src)}" alt="${esc(cfg.alt)}" />
+        </div>
+        <p class="small muted" style="margin:0 0 12px;">${esc(customNote || cfg.defaultNote)}</p>
+        <button class="btn btn-primary btn-block" data-close-modal="1">Continue</button>
+      </div>
+    `, true);
+  }
+
   function closeModal() {
     modalBackdrop.hidden = true;
+    modalCard.classList.remove('compact-sticker-modal');
     modalCard.innerHTML = '';
+    if (ui.pendingMicroQuizAfterReaction) {
+      ui.pendingMicroQuizAfterReaction = false;
+      showMicroQuizPrompt();
+    }
   }
 
   function updateActiveNav() {
@@ -436,11 +481,12 @@
       ui.flashRevealed = false;
       recordActivityAndSync(`Flashcard: ${fc ? fc.topicName : 'Card'} — Known`, 'flashcard');
       render();
+      showReactionPopup('correct', 'Locked in! Moving this card further back.');
       return;
     }
     if (action === 'again') {
       const fc = (window.FLASHCARDS || []).find(c => c.id === cardId);
-      rateFlashcard(state, cardId, 'again');
+      const updated = rateFlashcard(state, cardId, 'again');
       ui.flashStatsSession.reviewed += 1;
       ui.flashStatsSession.again += 1;
       // Remove current occurrence and re-insert 2-3 cards ahead for fast in-session spaced retrieval!
@@ -451,6 +497,13 @@
       ui.flashRevealed = false;
       recordActivityAndSync(`Flashcard: ${fc ? fc.topicName : 'Card'} — Review again`, 'flashcard');
       render();
+      const reactionKind = updated.reviewAgainCount >= 2 ? 'wrong' : 'unsure';
+      showReactionPopup(
+        reactionKind,
+        reactionKind === 'wrong'
+          ? 'Missed this card again — it will return in 2 cards.'
+          : 'No worries — bringing this card back in 2 cards.'
+      );
       return;
     }
     if (action === 'next') {
@@ -1824,11 +1877,19 @@
     delete ui._pendingChoice[qId];
     render();
 
-    // Offer Micro Quiz every 4-6 questions in adaptive/topic practice
+    // Queue Micro Quiz after closing the reaction sticker popup when triggered
     if (ctx === 'practice' && ui.practiceSession && ['adaptive', 'topic-practice', 'mistake-revision'].includes(ui.practiceSession.mode) && adaptiveRes.shouldOfferMicroQuiz) {
       state.adaptiveState.questionsSinceMicroQuiz = 0;
       window.SprintStorage.saveState(state);
-      showMicroQuizPrompt();
+      ui.pendingMicroQuizAfterReaction = true;
+    }
+
+    if (!isCorrect) {
+      showReactionPopup('wrong', `Correct answer: ${q.answerText}. Let's tag why and lock the concept.`);
+    } else if (pending.confidence === 'low') {
+      showReactionPopup('unsure', 'Got it right even while unsure — we will revisit this later.');
+    } else {
+      showReactionPopup('correct', getEncouragingFeedback(true, q.topicId));
     }
   }
 
