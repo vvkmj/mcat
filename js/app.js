@@ -2322,18 +2322,29 @@
       const [pid, bid] = target.dataset.sprintDone.split(':');
       const prog = state.sprintProgress[pid] || { completedBlocks: [], elapsedSec: 0 };
       const expectedCounts = { 'sprint-30': 3, 'sprint-60': 4, 'sprint-90': 4 };
+      const planLabels = {
+        'sprint-30': '30-minute sprint',
+        'sprint-60': '60-minute sprint',
+        'sprint-90': '90-minute sprint'
+      };
+      let justMarkedDone = false;
       if (prog.completedBlocks.includes(bid)) {
         prog.completedBlocks = prog.completedBlocks.filter(x => x !== bid);
       } else {
         prog.completedBlocks.push(bid);
+        justMarkedDone = true;
       }
       state.sprintProgress[pid] = prog;
-      recordActivityAndSync(`Sprint block ${prog.completedBlocks.includes(bid) ? 'completed' : 'reopened'}`, 'sprint');
+      recordActivityAndSync(`Sprint block ${justMarkedDone ? 'completed' : 'reopened'}`, 'sprint');
       render();
-      if (prog.completedBlocks.length >= (expectedCounts[pid] || 4) && !state.loveNoteShownSprint) {
+      if (justMarkedDone && prog.completedBlocks.length >= (expectedCounts[pid] || 4)) {
+        const allPlansDone = Object.entries(expectedCounts).every(([k, cnt]) => {
+          const p = state.sprintProgress[k];
+          return p && (p.completedBlocks || []).length >= cnt;
+        });
         state.loveNoteShownSprint = true;
         window.SprintStorage.saveState(state);
-        showLoveNoteModal('sprint');
+        showLoveNoteModal(allPlansDone ? 'full' : 'section', planLabels[pid] || 'this sprint');
       }
       return;
     }
