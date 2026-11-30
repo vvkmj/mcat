@@ -53,7 +53,8 @@
     syncStatus: 'Connecting...',
     syncConnected: false,
     copySuccess: false,
-    pendingMicroQuizAfterReaction: false
+    pendingMicroQuizAfterReaction: false,
+    pendingLoveNoteAfterReaction: null
   };
 
   const REACTION_STICKERS = {
@@ -169,25 +170,30 @@
     return { ...local, source: 'local' };
   }
 
-  function showLoveNoteModal(triggerReason = 'sprint') {
-    const subtitle = triggerReason === 'full'
-      ? 'You completed every single revision item.'
-      : 'You finished your entire revision sprint.';
+  function showLoveNoteModal(triggerReason = 'sprint', sectionLabel = '') {
+    const isFinal = triggerReason === 'full' || triggerReason === 'sprint';
+    const heading = isFinal
+      ? 'you actually finished it all ♡'
+      : `look at you go${sectionLabel ? ` — ${sectionLabel}` : ''} ♡`;
+    const body = isFinal
+      ? `Okay, books closed. You showed up, did the work, and you're way more ready than you think. Don't stress over anything tonight — drink some water, get good sleep, and walk in smiling. No matter what, I'm so proud of you.`
+      : `Just finished ${sectionLabel || 'this section'}! Take a quick breath, don't rush the next one. You really do know this stuff — just trust yourself a little more.`;
+    const signOff = isFinal
+      ? '— yours, i love you most ♡'
+      : '— i love you most ♡';
+
     openModal(`
-      <div class="love-modal-box">
-        <div class="love-heart" aria-hidden="true">♥</div>
-        <div class="eyebrow">${esc(subtitle)}</div>
-        <h2 id="modal-title" style="font-size:24px; margin:6px 0 10px;">I love you most.</h2>
-        <p style="margin:0 0 14px; line-height:1.65;">
-          Preeti, you've put in the quiet work, trusted the process, and completed your revision.
-          Sleep calmly tonight and walk into tomorrow's exam knowing how deeply loved and supported you are.
-        </p>
-        <div class="mentor-note sage small" style="text-align:left; margin-bottom:16px;">
-          You have prepared for this. Walk in with a clear mind — and remember, I love you most.
+      <div class="love-modal-box" data-love-note="1">
+        <div class="note-tape" aria-hidden="true"></div>
+        <div class="note-photo-wrap">
+          <img class="note-photo-img" src="assets/stickers/correct.png" alt="Us together" />
         </div>
-        <button class="btn btn-primary" data-close-modal="1">Walk in with confidence ♥</button>
+        <h2 id="modal-title" class="handwritten-title">${esc(heading)}</h2>
+        <p class="handwritten-body">${esc(body)}</p>
+        <div class="handwritten-sign">${esc(signOff)}</div>
+        <button class="btn btn-primary btn-block" data-close-modal="1">Keep going ♥</button>
       </div>
-    `);
+    `, 'handwritten');
   }
 
   function recordActivityAndSync(label, kind) {
@@ -233,8 +239,9 @@
     document.getElementById('mobile-menu-btn').setAttribute('aria-expanded', 'false');
   }
 
-  function openModal(html, compactSticker = false) {
-    modalCard.classList.toggle('compact-sticker-modal', Boolean(compactSticker));
+  function openModal(html, mode = false) {
+    modalCard.classList.toggle('compact-sticker-modal', mode === true || mode === 'sticker');
+    modalCard.classList.toggle('handwritten-note-modal', mode === 'handwritten');
     modalCard.innerHTML = html;
     modalBackdrop.hidden = false;
   }
@@ -250,16 +257,23 @@
         <p class="small muted" style="margin:0 0 12px;">${esc(customNote || cfg.defaultNote)}</p>
         <button class="btn btn-primary btn-block" data-close-modal="1">Continue</button>
       </div>
-    `, true);
+    `, 'sticker');
   }
 
   function closeModal() {
     modalBackdrop.hidden = true;
     modalCard.classList.remove('compact-sticker-modal');
+    modalCard.classList.remove('handwritten-note-modal');
     modalCard.innerHTML = '';
     if (ui.pendingMicroQuizAfterReaction) {
       ui.pendingMicroQuizAfterReaction = false;
       showMicroQuizPrompt();
+      return;
+    }
+    if (ui.pendingLoveNoteAfterReaction) {
+      const pending = ui.pendingLoveNoteAfterReaction;
+      ui.pendingLoveNoteAfterReaction = null;
+      showLoveNoteModal(pending.reason, pending.label);
     }
   }
 
@@ -1859,8 +1873,21 @@
 
     if (ctx === 'dilr') {
       ui.dilrAttempted[q.id] = attRecord;
-    } else if (ctx === 'rc' || ctx === 'va') {
+      const set = (window.DILR_SETS || []).find(s => s.id === q.setId);
+      if (set && set.questions.every(sq => Boolean(ui.dilrAttempted[sq.id]))) {
+        ui.pendingLoveNoteAfterReaction = { reason: 'section', label: set.title };
+      }
+    } else if (ctx === 'rc') {
       ui.varcAttempted[q.id] = attRecord;
+      const p = (window.VARC_PASSAGES || []).find(x => x.id === q.passageId);
+      if (p && p.questions.every(pq => Boolean(ui.varcAttempted[pq.id]))) {
+        ui.pendingLoveNoteAfterReaction = { reason: 'section', label: p.title };
+      }
+    } else if (ctx === 'va') {
+      ui.varcAttempted[q.id] = attRecord;
+      if ((window.VA_QUESTIONS || []).every(vq => Boolean(ui.varcAttempted[vq.id]))) {
+        ui.pendingLoveNoteAfterReaction = { reason: 'section', label: 'Verbal Ability' };
+      }
     } else if (ctx === 'practice' && ui.practiceSession) {
       ui.practiceSession.answers[q.id] = attRecord;
 
@@ -2209,6 +2236,10 @@
       });
       saveActiveSessionToStorage();
       render();
+      if (items.length > 0) {
+        const isFull = ui.practiceSession.mode === 'final-confidence';
+        showLoveNoteModal(isFull ? 'full' : 'section', ui.practiceSession.title);
+      }
       return;
     }
 

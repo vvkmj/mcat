@@ -10,6 +10,9 @@
   <meta property="og:type" content="website" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23EAEBF3'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='600' font-size='32' fill='%235E648B'%3EP%3C/text%3E%3C/svg%3E" />
   <title>Preeti's CAT Final Sprint — Personal Revision Companion</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Indie+Flower&display=swap" rel="stylesheet" />
   <style>
 :root {
   --bg: #EFECE5;
@@ -1179,21 +1182,94 @@ h3 {
 
 .love-modal-box {
   text-align: center;
-  padding: 10px 6px 4px;
+  padding: 6px 4px 2px;
 }
 
-.love-heart {
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  background: var(--surface-rose);
-  border: 1px solid var(--rose-border);
-  color: var(--rose);
+.modal-card.handwritten-note-modal {
+  width: min(390px, 90vw);
+  max-width: 390px;
+  max-height: 86vh;
+  background-color: #FAF6EC;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 29px,
+    rgba(164, 150, 128, 0.22) 30px
+  );
+  border: 1px solid #D9D0BE;
+  border-radius: 14px;
+  padding: 20px 22px 18px;
+  box-shadow: 0 10px 28px rgba(35, 43, 56, 0.10);
+  position: relative;
+  transform: rotate(-0.4deg);
+}
+
+.note-tape {
+  width: 78px;
+  height: 14px;
+  background: rgba(226, 214, 186, 0.7);
+  border: 1px solid rgba(196, 182, 150, 0.5);
+  border-radius: 3px;
+  margin: -4px auto 10px;
+  transform: rotate(-1.5deg);
+}
+
+.handwritten-text {
+  font-family: "Caveat", "Indie Flower", "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive;
+  color: #2C2723;
+}
+
+.handwritten-title {
+  font-family: "Caveat", "Indie Flower", "Bradley Hand", "Segoe Print", cursive;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #2C2723;
+  margin: 6px 0 8px;
+}
+
+.handwritten-body {
+  font-family: "Caveat", "Indie Flower", "Bradley Hand", "Segoe Print", cursive;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.38;
+  color: #36302B;
+  margin: 0 0 10px;
+  text-align: left;
+}
+
+.handwritten-sign {
+  font-family: "Caveat", "Indie Flower", "Bradley Hand", "Segoe Print", cursive;
+  font-size: 25px;
+  font-weight: 700;
+  color: #8E3F4B;
+  text-align: right;
+  margin: 4px 0 14px;
+  transform: rotate(-1.2deg);
+  white-space: nowrap;
+}
+
+.note-photo-wrap {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
-  margin-bottom: 12px;
+  background: #FFFFFF;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid #E3DCCD;
+  box-shadow: 0 3px 10px rgba(35, 43, 56, 0.07);
+  margin: 4px auto 10px;
+  transform: rotate(1.4deg);
+}
+
+.note-photo-img {
+  max-height: 175px;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  border-radius: 6px;
 }
 
 /* Modal */
@@ -5356,7 +5432,8 @@ window.AdaptiveEngine = (function () {
     syncStatus: 'Connecting...',
     syncConnected: false,
     copySuccess: false,
-    pendingMicroQuizAfterReaction: false
+    pendingMicroQuizAfterReaction: false,
+    pendingLoveNoteAfterReaction: null
   };
 
   const REACTION_STICKERS = {
@@ -5472,25 +5549,30 @@ window.AdaptiveEngine = (function () {
     return { ...local, source: 'local' };
   }
 
-  function showLoveNoteModal(triggerReason = 'sprint') {
-    const subtitle = triggerReason === 'full'
-      ? 'You completed every single revision item.'
-      : 'You finished your entire revision sprint.';
+  function showLoveNoteModal(triggerReason = 'sprint', sectionLabel = '') {
+    const isFinal = triggerReason === 'full' || triggerReason === 'sprint';
+    const heading = isFinal
+      ? 'you actually finished it all ♡'
+      : `look at you go${sectionLabel ? ` — ${sectionLabel}` : ''} ♡`;
+    const body = isFinal
+      ? `Okay, books closed. You showed up, did the work, and you're way more ready than you think. Don't stress over anything tonight — drink some water, get good sleep, and walk in smiling. No matter what, I'm so proud of you.`
+      : `Just finished ${sectionLabel || 'this section'}! Take a quick breath, don't rush the next one. You really do know this stuff — just trust yourself a little more.`;
+    const signOff = isFinal
+      ? '— yours, i love you most ♡'
+      : '— i love you most ♡';
+
     openModal(`
-      <div class="love-modal-box">
-        <div class="love-heart" aria-hidden="true">♥</div>
-        <div class="eyebrow">${esc(subtitle)}</div>
-        <h2 id="modal-title" style="font-size:24px; margin:6px 0 10px;">I love you most.</h2>
-        <p style="margin:0 0 14px; line-height:1.65;">
-          Preeti, you've put in the quiet work, trusted the process, and completed your revision.
-          Sleep calmly tonight and walk into tomorrow's exam knowing how deeply loved and supported you are.
-        </p>
-        <div class="mentor-note sage small" style="text-align:left; margin-bottom:16px;">
-          You have prepared for this. Walk in with a clear mind — and remember, I love you most.
+      <div class="love-modal-box" data-love-note="1">
+        <div class="note-tape" aria-hidden="true"></div>
+        <div class="note-photo-wrap">
+          <img class="note-photo-img" src="assets/stickers/correct.png" alt="Us together" />
         </div>
-        <button class="btn btn-primary" data-close-modal="1">Walk in with confidence ♥</button>
+        <h2 id="modal-title" class="handwritten-title">${esc(heading)}</h2>
+        <p class="handwritten-body">${esc(body)}</p>
+        <div class="handwritten-sign">${esc(signOff)}</div>
+        <button class="btn btn-primary btn-block" data-close-modal="1">Keep going ♥</button>
       </div>
-    `);
+    `, 'handwritten');
   }
 
   function recordActivityAndSync(label, kind) {
@@ -5536,8 +5618,9 @@ window.AdaptiveEngine = (function () {
     document.getElementById('mobile-menu-btn').setAttribute('aria-expanded', 'false');
   }
 
-  function openModal(html, compactSticker = false) {
-    modalCard.classList.toggle('compact-sticker-modal', Boolean(compactSticker));
+  function openModal(html, mode = false) {
+    modalCard.classList.toggle('compact-sticker-modal', mode === true || mode === 'sticker');
+    modalCard.classList.toggle('handwritten-note-modal', mode === 'handwritten');
     modalCard.innerHTML = html;
     modalBackdrop.hidden = false;
   }
@@ -5553,16 +5636,23 @@ window.AdaptiveEngine = (function () {
         <p class="small muted" style="margin:0 0 12px;">${esc(customNote || cfg.defaultNote)}</p>
         <button class="btn btn-primary btn-block" data-close-modal="1">Continue</button>
       </div>
-    `, true);
+    `, 'sticker');
   }
 
   function closeModal() {
     modalBackdrop.hidden = true;
     modalCard.classList.remove('compact-sticker-modal');
+    modalCard.classList.remove('handwritten-note-modal');
     modalCard.innerHTML = '';
     if (ui.pendingMicroQuizAfterReaction) {
       ui.pendingMicroQuizAfterReaction = false;
       showMicroQuizPrompt();
+      return;
+    }
+    if (ui.pendingLoveNoteAfterReaction) {
+      const pending = ui.pendingLoveNoteAfterReaction;
+      ui.pendingLoveNoteAfterReaction = null;
+      showLoveNoteModal(pending.reason, pending.label);
     }
   }
 
@@ -7162,8 +7252,21 @@ window.AdaptiveEngine = (function () {
 
     if (ctx === 'dilr') {
       ui.dilrAttempted[q.id] = attRecord;
-    } else if (ctx === 'rc' || ctx === 'va') {
+      const set = (window.DILR_SETS || []).find(s => s.id === q.setId);
+      if (set && set.questions.every(sq => Boolean(ui.dilrAttempted[sq.id]))) {
+        ui.pendingLoveNoteAfterReaction = { reason: 'section', label: set.title };
+      }
+    } else if (ctx === 'rc') {
       ui.varcAttempted[q.id] = attRecord;
+      const p = (window.VARC_PASSAGES || []).find(x => x.id === q.passageId);
+      if (p && p.questions.every(pq => Boolean(ui.varcAttempted[pq.id]))) {
+        ui.pendingLoveNoteAfterReaction = { reason: 'section', label: p.title };
+      }
+    } else if (ctx === 'va') {
+      ui.varcAttempted[q.id] = attRecord;
+      if ((window.VA_QUESTIONS || []).every(vq => Boolean(ui.varcAttempted[vq.id]))) {
+        ui.pendingLoveNoteAfterReaction = { reason: 'section', label: 'Verbal Ability' };
+      }
     } else if (ctx === 'practice' && ui.practiceSession) {
       ui.practiceSession.answers[q.id] = attRecord;
 
@@ -7512,6 +7615,10 @@ window.AdaptiveEngine = (function () {
       });
       saveActiveSessionToStorage();
       render();
+      if (items.length > 0) {
+        const isFull = ui.practiceSession.mode === 'final-confidence';
+        showLoveNoteModal(isFull ? 'full' : 'section', ui.practiceSession.title);
+      }
       return;
     }
 
